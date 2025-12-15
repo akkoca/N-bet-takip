@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Nöbet Takip Sistemi</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body { font-family: Arial, sans-serif; margin:15px; }
+h2 { text-align:center; }
+table { width:100%; border-collapse:collapse; margin-top:15px; font-size:14px; }
+th, td { border:1px solid #000; padding:6px; text-align:center; }
+th { background:#eee; }
+.weekend { background:#ffe5e5; }
+.holiday { background:#fff2cc; }
+.controls { margin-bottom:15px; }
+select, input, button { padding:6px; margin:3px; width:100%; }
+button { font-weight:bold; }
+</style>
+</head>
+<body>
+
+<h2>Nöbet Takip Sistemi</h2>
+
+<div class="controls">
+<input type="date" id="date">
+<select id="type">
+  <option value="weekday">Hafta İçi</option>
+  <option value="weekend">Hafta Sonu</option>
+  <option value="holiday">Resmi Tatil</option>
+</select>
+<select id="person"></select>
+<button onclick="addDuty()">➕ Ekle</button>
+<button onclick="clearAll()">🗑 Tümünü Temizle</button>
+</div>
+
+<table id="dutyTable">
+<tr>
+<th>Tarih</th><th>Gün</th><th>Nöbet Türü</th><th>Nöbetçi</th>
+</tr>
+</table>
+
+<h3>📊 Nöbet Sayıları</h3>
+<table id="summaryTable">
+<tr>
+<th>Kişi</th><th>Hafta İçi</th><th>Hafta Sonu</th><th>Resmi Tatil</th><th>Toplam</th>
+</tr>
+</table>
+
+<script>
+const people = [
+"Abdulsamet Erbaş","Adem Özdemir","Ahmet Aydın","Ahmet Yahşi","Ahmetcan Kaya",
+"Ali Koçay","Ali Şimşek","Alican Fındıklıoğlu","Armagan Cayan","Arzu Cobanoğlu",
+"Aynur Çelik","Ayşe Aslancayan","Ayşe Çetinkaya","Ayten Altunsu","Azizfikret Avcı",
+"Beyhan Şener","Birol Kara","Çağlar Akyürek","Can Kahveci","Cengiz Genç",
+"Cengiz Kokkız","Cengizhan Yılmaz","Cüneyt Doğan","Duygu Erbaş","Emine Tufan",
+"Emrah Erkmen","Emrah Tufan","Erdal Caner","Erhan Aksoy","Erhan Baskın",
+"Erol Şahin","Ezgi Ayşe Dağıstan","Fatih Demir","Fatih Türk","Ferhat Bayraklı",
+"Ferhat Kurt","Ferit Aslan","Gamze Gökyıldırım","Gamze Koçyiğit","Gökhan Karaavu",
+"Gökhan Karacayır","Gökhan Kayar","Gülay Kurtoğlu","Gürkan Şimşek","Hacı Demirer",
+"Halil Şengör","Halil Türkoğlu","Halis Kılıçaslan","Hasan Turkay","Havva Çetinmulhim",
+"Hüseyin Bedirhan","İbrahim Dervişoğlu","İbrahim Ökten","İlke Yenialp","İsa Arı",
+"Kamile Işık","Kemal Aydan","Kenan Nural","Latif Bulut","Levent Şahan",
+"Mahmut Kocaman","Mahmut Kutuk","Mehmet Bazlıca","Mehmet Çamlı","Mehmet Güçlü",
+"Mehmet Gülten","Mehmet Kirit","Mehmet Selçuk","Mehmet Yılmaz","Mehmetali Kelekci",
+"Mehmetali Şimşek","Mehmetali Yılmaz","Mehmetokan Olgun","Merve Okutan Ulutaş","Metin Kardeş",
+"Muhammet Beydilli","Munip Kavun","Mustafa Avara","Mustafa Risvan","Mustafa Uğur",
+"Mustafaali Dinç","Mustafacan Büyük Yılmaz","Naide Özdemir","Nurcan Çeliktürk","Nuri Albayrak",
+"Oğuz Kok","Oğuzhan Söyler","Okan Taşdemir","Ömer Akyüz","Ömerfaruk Yetkin",
+"Osman Ağaç","Osman Atıcı","Osman Kafes","Öznur Güney","Rakip Özer","Rasim Sürmeli",
+"Resat Dereli","Sadettin Baran","Samet Bulut","Sami Serin","Sebahattin Gülen",
+"Şehit İlimdar Yılmaz","Serdar Ağyar","Serdar Karabulut","Serhat Kutuk","Serkan Demirtaş",
+"Sevilay Seyhanala","Sinan Cörtük","Sinda Aydınbayraklı","Suat Turgut","Süleyman Yalçın",
+"Tahsin Sipal","Talat Akın","Talip Kandırmaz","Tufan Erol","Tuğba Aydın","Tuğba Oğuz",
+"Ufuk Arkçı","Uğur Erdoğan","Uğur Güney","Ünal Yavuz","Vehyeddin Aslan","Veli Biskin",
+"Veli Mercan","Yakup Samlı","Yasemin Ünal","Yeşim Deniz","Yunus Yıldız","Yunusburak Koçyiğit",
+"Yunusemre Yüksel","Yunusemre Eroğlu","Yunusemre Dursun","Zeynelabidin Ergin"
+];
+
+const personSelect = document.getElementById("person");
+people.forEach(p=>{
+ const o=document.createElement("option");
+ o.value=p;
+ o.textContent=p;
+ personSelect.appendChild(o);
+});
+
+function dayName(d){
+ return ["Pazar","Pazartesi","Salı","Çarşamba","Perşembe","Cuma","Cumartesi"][new Date(d).getDay()];
+}
+
+function addDuty(){
+ const date=document.getElementById("date").value;
+ const type=document.getElementById("type").value;
+ const person=document.getElementById("person").value;
+ if(!date){ alert("Tarih seç"); return; }
+
+ const data=JSON.parse(localStorage.getItem("duties")||"[]");
+ data.push({date,type,person});
+ localStorage.setItem("duties",JSON.stringify(data));
+ render();
+}
+
+function render(){
+ const data=JSON.parse(localStorage.getItem("duties")||"[]");
+ const table=document.getElementById("dutyTable");
+ table.innerHTML="<tr><th>Tarih</th><th>Gün</th><th>Nöbet Türü</th><th>Nöbetçi</th></tr>";
+
+ const counts={};
+ people.forEach(p=>counts[p]={weekday:0,weekend:0,holiday:0});
+
+ data.forEach(d=>{
+   const r=table.insertRow();
+   r.insertCell().textContent=d.date;
+   r.insertCell().textContent=dayName(d.date);
+   r.insertCell().textContent=d.type=="weekday"?"Hafta İçi":d.type=="weekend"?"Hafta Sonu":"Resmi Tatil";
+   r.insertCell().textContent=d.person;
+   if(d.type=="weekend") r.classList.add("weekend");
+   if(d.type=="holiday") r.classList.add("holiday");
+   counts[d.person][d.type]++;
+ });
+
+ const s=document.getElementById("summaryTable");
+ s.innerHTML="<tr><th>Kişi</th><th>Hafta İçi</th><th>Hafta Sonu</th><th>Resmi Tatil</th><th>Toplam</th></tr>";
+ people.forEach(p=>{
+   const t=counts[p].weekday+counts[p].weekend+counts[p].holiday;
+   const r=s.insertRow();
+   r.innerHTML=`<td>${p}</td><td>${counts[p].weekday}</td><td>${counts[p].weekend}</td><td>${counts[p].holiday}</td><td><b>${t}</b></td>`;
+ });
+}
+
+function clearAll(){
+ if(confirm("Tüm kayıtlar silinsin mi?")){
+   localStorage.removeItem("duties");
+   render();
+ }
+}
+
+render();
+</script>
+
+</body>
+</html>
